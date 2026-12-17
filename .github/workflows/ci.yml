@@ -41,7 +41,13 @@ jobs:
         shell: pwsh
         run: |
           $env:CLOUDPATH_SOURCE = "git+file:///$($env:GITHUB_WORKSPACE -replace '\\','/')"
-          ./install.ps1
+          try { ./install.ps1 }
+          catch {
+            $where = ($_.InvocationInfo.PositionMessage -replace "`r?`n", " ")
+            Write-Output "::error title=Installer error::$($_.Exception.Message) AT $where"
+            exit 1
+          }
+          Write-Output "::notice title=Installer finished::LASTEXITCODE=$LASTEXITCODE"
       - name: cloudpath demo works with no other setup
         shell: bash
         run: |
