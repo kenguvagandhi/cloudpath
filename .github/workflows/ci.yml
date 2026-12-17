@@ -45,6 +45,8 @@ jobs:
           catch {
             $where = ($_.InvocationInfo.PositionMessage -replace "`r?`n", " ")
             Write-Output "::error title=Installer error::$($_.Exception.Message) AT $where"
+            $tail = (uv tool install --force --python 3.12 "cloudpath @ $env:CLOUDPATH_SOURCE" 2>&1 | Select-Object -Last 15) -join " || "
+            Write-Output "::error title=uv output::$tail"
             exit 1
           }
           Write-Output "::notice title=Installer finished::LASTEXITCODE=$LASTEXITCODE"

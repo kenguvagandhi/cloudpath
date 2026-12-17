@@ -24,13 +24,16 @@ case "$SOURCE" in
   /*)          FULL="cloudpath[full] @ file://${SOURCE}"; CORE="cloudpath @ file://${SOURCE}" ;;
   *)           FULL="${SOURCE}[full]"; CORE="${SOURCE}" ;;
 esac
-if ! uv tool install --force "$FULL"; then
+# Python 3.12: every dependency has ready-made builds for it, so nothing needs compiling.
+PY=3.12
+if ! uv tool install --force --python "$PY" "$FULL"; then
   say "The optional AI extras couldn't be installed on this machine; installing the core tool (it still fully works)..."
-  uv tool install --force "$CORE"
+  uv tool uninstall cloudpath >/dev/null 2>&1 || true
+  uv tool install --force --python "$PY" "$CORE"
 fi
 # Checkov adds hundreds of extra checks. It lives in its own environment so it can't clash with cloudpath.
 say "Adding the extra Checkov scanner (optional)..."
-if uv tool install --force checkov >/dev/null 2>&1; then
+if uv tool install --force --python "$PY" checkov >/dev/null 2>&1; then
   echo "  Checkov added."
 else
   echo "  Skipped Checkov. cloudpath still works fully without it."

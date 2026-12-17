@@ -16,10 +16,13 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 Write-Host "Installing cloudpath..." -ForegroundColor Cyan
 if ($Source -match '^(git\+|https?://)') { $Full = "cloudpath[full] @ $Source"; $Core = "cloudpath @ $Source" }
 else { $Full = "$Source[full]"; $Core = $Source }
-uv tool install --force $Full
+# Python 3.12: every dependency has ready-made builds for it, so nothing needs compiling.
+$Py = "3.12"
+uv tool install --force --python $Py $Full
 if ($LASTEXITCODE -ne 0) {
     Write-Host "The optional AI extras couldn't be installed; installing the core tool (still fully works)..." -ForegroundColor Yellow
-    uv tool install --force $Core
+    try { uv tool uninstall cloudpath *> $null } catch { }
+    uv tool install --force --python $Py $Core
     if ($LASTEXITCODE -ne 0) { throw "Installing cloudpath failed. Please open an issue at $Repo/issues" }
 }
 # Checkov adds hundreds of extra checks. It lives in its own environment so it can't clash with cloudpath.
@@ -28,7 +31,7 @@ Write-Host "Adding the extra Checkov scanner (optional)..." -ForegroundColor Cya
 $ErrorActionPreference = "Continue"
 $checkovOk = $false
 try {
-    uv tool install --force checkov *> $null
+    uv tool install --force --python $Py checkov *> $null
     $checkovOk = ($LASTEXITCODE -eq 0)
 } catch { $checkovOk = $false }
 if ($checkovOk) { Write-Host "  Checkov added." } else { Write-Host "  Skipped Checkov. cloudpath still works fully without it." }
