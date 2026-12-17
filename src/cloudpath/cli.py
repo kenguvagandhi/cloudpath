@@ -320,7 +320,7 @@ def doctor() -> None:
         line(False, "Built-in demo scans correctly", f"{type(exc).__name__}: {exc}")
     from .scanners import checkov, trivy
     line(checkov.command() is not None, "Checkov (extra checks)",
-         'Optional. Install with: pip install "cloudpath[scanners]"', optional=True)
+         "Optional. Install with: uv tool install checkov  (or: pipx install checkov)", optional=True)
     line(trivy.available(), "Trivy (extra checks)", "Optional. See https://trivy.dev for install steps.", optional=True)
     from .llm import config
     try:

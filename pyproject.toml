@@ -28,11 +28,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Extra scanners for more findings (installed by the one-line installers).
-scanners = ["checkov>=3"]
 # Optional AI explanations and fixes.
 ai = ["anthropic>=0.40", "keyring>=24"]
-full = ["cloudpath[scanners,ai]"]
+# Checkov (extra checks) is installed separately, in its own environment, because its
+# dependencies clash with cloudpath's. The one-line installers do this for you.
+full = ["cloudpath[ai]"]
 dev = ["pytest>=7"]
 
 [project.scripts]

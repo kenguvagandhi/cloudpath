@@ -1,9 +1,9 @@
-# Push a tag like v0.2.0 to publish to PyPI and GitHub Container Registry.
+# Push a version tag like v0.2.0 to publish (the moving "v1" tag for the GitHub Action does not trigger this) to PyPI and GitHub Container Registry.
 # One-time setup: add this repository as a "trusted publisher" on pypi.org (no tokens needed).
 name: Release
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*.*.*"]
 
 jobs:
   pypi:

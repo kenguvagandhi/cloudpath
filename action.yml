@@ -42,7 +42,14 @@ runs:
 
     - name: Install cloudpath
       shell: bash
-      run: pip install --quiet "${{ github.action_path }}[scanners,ai]"
+      run: |
+        pip install --quiet "${{ github.action_path }}[ai]"
+        # Checkov gets its own environment: its dependencies clash with cloudpath's.
+        if python -m venv "$RUNNER_TEMP/checkov" && "$RUNNER_TEMP/checkov/bin/pip" install --quiet checkov; then
+          echo "$RUNNER_TEMP/checkov/bin" >> "$GITHUB_PATH"
+        else
+          echo "::warning::Checkov couldn't be installed; using cloudpath's own checks only."
+        fi
 
     - name: Scan
       id: scan

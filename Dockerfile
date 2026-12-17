@@ -5,7 +5,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-RUN pip install ".[scanners]" && useradd --create-home cloudpath
+# Checkov gets its own environment: its dependencies clash with cloudpath's.
+RUN python -m venv /opt/checkov && /opt/checkov/bin/pip install checkov \
+ && pip install . && useradd --create-home cloudpath
+ENV PATH="${PATH}:/opt/checkov/bin"
 
 USER cloudpath
 WORKDIR /src

@@ -59,7 +59,8 @@ Your browser opens a report on a small, deliberately insecure online shop. The i
 
 ```bash
 pip install cloudpath              # if you already use Python 3.9+
-pip install "cloudpath[full]"      # plus extra scanners (Checkov) and AI support
+pip install "cloudpath[ai]"        # plus the optional AI assistant
+pipx install checkov               # optional extra checks (kept separate: its dependencies clash)
 docker run --rm -v "$PWD:/src" ghcr.io/kenguvagandhi/cloudpath scan /src
 ```
 

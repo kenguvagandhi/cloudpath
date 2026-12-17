@@ -25,8 +25,15 @@ case "$SOURCE" in
   *)           FULL="${SOURCE}[full]"; CORE="${SOURCE}" ;;
 esac
 if ! uv tool install --force "$FULL"; then
-  say "The extra scanners couldn't be installed on this machine; installing the core tool (it still fully works)..."
+  say "The optional AI extras couldn't be installed on this machine; installing the core tool (it still fully works)..."
   uv tool install --force "$CORE"
+fi
+# Checkov adds hundreds of extra checks. It lives in its own environment so it can't clash with cloudpath.
+say "Adding the extra Checkov scanner (optional)..."
+if uv tool install --force checkov >/dev/null 2>&1; then
+  echo "  Checkov added."
+else
+  echo "  Skipped Checkov. cloudpath still works fully without it."
 fi
 uv tool update-shell >/dev/null 2>&1 || true
 export PATH="$HOME/.local/bin:$PATH"

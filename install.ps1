@@ -18,10 +18,14 @@ if ($Source -match '^(git\+|https?://)') { $Full = "cloudpath[full] @ $Source"; 
 else { $Full = "$Source[full]"; $Core = $Source }
 uv tool install --force $Full
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "The extra scanners couldn't be installed; installing the core tool (still fully works)..." -ForegroundColor Yellow
+    Write-Host "The optional AI extras couldn't be installed; installing the core tool (still fully works)..." -ForegroundColor Yellow
     uv tool install --force $Core
     if ($LASTEXITCODE -ne 0) { throw "Installing cloudpath failed. Please open an issue at $Repo/issues" }
 }
+# Checkov adds hundreds of extra checks. It lives in its own environment so it can't clash with cloudpath.
+Write-Host "Adding the extra Checkov scanner (optional)..." -ForegroundColor Cyan
+uv tool install --force checkov *> $null
+if ($LASTEXITCODE -eq 0) { Write-Host "  Checkov added." } else { Write-Host "  Skipped Checkov. cloudpath still works fully without it." }
 uv tool update-shell | Out-Null
 $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
 

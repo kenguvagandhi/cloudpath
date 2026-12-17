@@ -1,7 +1,7 @@
 {
   "name": "cloudpath",
   "image": "mcr.microsoft.com/devcontainers/python:3.12",
-  "postCreateCommand": "pip install --user -e '.[scanners,dev]'",
+  "postCreateCommand": "pip install --user -e '.[dev]' && (pipx install checkov || true)",
   "postAttachCommand": "echo '\\n  Welcome! Type:  cloudpath demo --serve\\n  then open the link that appears.\\n'",
   "forwardPorts": [8000],
   "portsAttributes": { "8000": { "label": "cloudpath report", "onAutoForward": "openBrowser" } },
