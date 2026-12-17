@@ -40,12 +40,13 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $env:CLOUDPATH_SOURCE = "git+file:///$($env:GITHUB_WORKSPACE -replace '\\','/')"
+          $env:CLOUDPATH_SOURCE = $env:GITHUB_WORKSPACE
           try { ./install.ps1 }
           catch {
             $where = ($_.InvocationInfo.PositionMessage -replace "`r?`n", " ")
             Write-Output "::error title=Installer error::$($_.Exception.Message) AT $where"
-            $tail = (uv tool install --force --python 3.12 "cloudpath @ $env:CLOUDPATH_SOURCE" 2>&1 | Select-Object -Last 15) -join " || "
+            $url = "file:///" + ($env:CLOUDPATH_SOURCE -replace '\\', '/')
+            $tail = (uv tool install --force --python 3.12 "cloudpath @ $url" 2>&1 | Select-Object -Last 15) -join " || "
             Write-Output "::error title=uv output::$tail"
             exit 1
           }

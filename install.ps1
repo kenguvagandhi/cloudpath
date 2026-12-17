@@ -15,6 +15,11 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 
 Write-Host "Installing cloudpath..." -ForegroundColor Cyan
 if ($Source -match '^(git\+|https?://)') { $Full = "cloudpath[full] @ $Source"; $Core = "cloudpath @ $Source" }
+elseif ([System.IO.Path]::IsPathRooted($Source) -and (Test-Path -LiteralPath $Source)) {
+    # A local folder (used by the project's own tests).
+    $Url = "file:///" + ((Resolve-Path -LiteralPath $Source).Path -replace '\\', '/')
+    $Full = "cloudpath[full] @ $Url"; $Core = "cloudpath @ $Url"
+}
 else { $Full = "$Source[full]"; $Core = $Source }
 # Python 3.12: every dependency has ready-made builds for it, so nothing needs compiling.
 $Py = "3.12"
