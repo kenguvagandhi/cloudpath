@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cloudpath"
+version = "0.1.0"
+description = "Find attack paths in your Terraform and Kubernetes files, explained in plain English, with one-click fixes."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+authors = [{ name = "cloudpath contributors" }]
+keywords = ["security", "terraform", "kubernetes", "aws", "iam", "attack-path", "cspm"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Environment :: Console",
+  "Topic :: Security",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Education",
+]
+dependencies = [
+  "typer>=0.9",
+  "rich>=13",
+  "pydantic>=2.4",
+  "networkx>=3.0",
+  "python-hcl2>=4.3",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Extra scanners for more findings (installed by the one-line installers).
+scanners = ["checkov>=3"]
+# Optional AI explanations and fixes.
+ai = ["anthropic>=0.40", "keyring>=24"]
+full = ["cloudpath[scanners,ai]"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+cloudpath = "cloudpath.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/kenguvagandhi/cloudpath"
+Issues = "https://github.com/kenguvagandhi/cloudpath/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cloudpath"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

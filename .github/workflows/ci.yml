@@ -1,0 +1,65 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.9", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+
+  # The promise to users: one command to install, one command to see results. No key, no cloud account.
+  fresh-install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: One-line installer (macOS / Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: CLOUDPATH_SOURCE="$GITHUB_WORKSPACE" sh install.sh
+      - name: One-line installer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:CLOUDPATH_SOURCE = "git+file:///$($env:GITHUB_WORKSPACE -replace '\\','/')"
+          ./install.ps1
+      - name: cloudpath demo works with no other setup
+        shell: bash
+        run: |
+          export PATH="$HOME/.local/bin:$USERPROFILE/.local/bin:$PATH"
+          cd "$RUNNER_TEMP"
+          cloudpath demo --no-open
+          test -f cloudpath-report/index.html
+          cloudpath doctor
+
+  action:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          path: src/cloudpath/demo_data
+          fail-on: never
+          comment: "false"

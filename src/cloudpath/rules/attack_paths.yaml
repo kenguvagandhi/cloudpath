@@ -1,0 +1,147 @@
+# Attack-path patterns. The first pattern whose `match` fits a path names and explains it.
+#
+# match keys (all optional, all must hold):
+#   edges:       edge kinds that must all appear in the path
+#   node_kinds:  node kinds that must all appear in the path
+#   sink_kinds:  the path must end at one of these node kinds
+#   edge_attr:   an edge attribute that must be true somewhere in the path
+#   max_hops:    the path must have at most this many edges
+#
+# Text fields can use {sink} (what the attacker reaches) and {entry} (the first thing they touch).
+# Keep the wording plain: imagine explaining it to a first-year student.
+
+patterns:
+  - id: ssrf-metadata-credential-theft
+    title: "A web request can steal the server's keys and read {sink}"
+    match: {edges: [runs_as], node_kinds: [aws_instance], edge_attr: imds_v1}
+    summary: >-
+      Your server is open to the internet and still uses the old "metadata service" (IMDSv1).
+      If the website has a common bug called SSRF (it can be tricked into fetching a URL for an
+      attacker), the attacker can ask it for the server's secret AWS keys and then use those
+      keys to read {sink}.
+    impact: "An attacker could download, change or delete everything in {sink}."
+    learn: >-
+      Every EC2 server can ask a special address (169.254.169.254) for temporary AWS keys.
+      With IMDSv1, a single plain web request is enough, so any bug that lets an outsider
+      make your server fetch a URL (SSRF) also hands them the keys. This is how the 2019
+      Capital One breach happened. IMDSv2 needs a token that SSRF bugs can't get, which
+      blocks the attack. Giving the server only the permissions it really needs limits the
+      damage if keys do leak.
+    fix_hint: "Require IMDSv2 on the server (http_tokens = \"required\"), and narrow its role to the actions it actually needs."
+
+  - id: k8s-to-aws-privilege-escalation
+    title: "A Kubernetes app can make itself an AWS administrator"
+    match: {edges: [can_assume, escalates_to], node_kinds: [k8s:ServiceAccount]}
+    summary: >-
+      {entry} is reachable from the internet. Its Kubernetes identity is linked to an AWS role,
+      and that role has a dangerous mix of permissions. If someone breaks into the app, they can
+      use those permissions to give themselves full control of your AWS account.
+    impact: "An attacker could take over your entire AWS account: every server, database and file."
+    learn: >-
+      On EKS, apps can borrow an AWS role (this is called IRSA). That's good practice, but the
+      role must stay small. "iam:PassRole" with "*" lets the app attach ANY role (including an
+      admin one) to new things it creates, such as a Lambda function. The app then runs code as
+      that admin role. This is a "privilege escalation": a small foothold becomes total control.
+    fix_hint: "Remove iam:PassRole, or limit it to the one role the app really needs to pass."
+
+  - id: aws-privilege-escalation
+    title: "A role reachable from the internet can make itself an AWS administrator"
+    match: {edges: [escalates_to]}
+    summary: >-
+      An attacker who reaches {entry} can use a role with a dangerous mix of permissions to
+      give themselves full control of your AWS account.
+    impact: "An attacker could take over your entire AWS account."
+    learn: >-
+      Some AWS permissions let a role grant itself more permissions, for example by editing
+      policies or passing other roles to new resources. Security people call this "privilege
+      escalation". Any role with these permissions is effectively an administrator.
+    fix_hint: "Remove the permission-changing actions from the role, or scope them to specific resources."
+
+  - id: container-escape
+    title: "A public app can break out of its container and take over the machine"
+    match: {edges: [escapes_to]}
+    summary: >-
+      {entry} can be reached from the internet, and its container has almost no walls (for
+      example it runs in "privileged" mode). If someone breaks into the app, they can step out
+      of the container onto the machine underneath, where every other app on that machine lives.
+    impact: "An attacker could control the machine and every app, password and key running on it."
+    learn: >-
+      Containers are meant to keep an app in its own box. Privileged mode, sharing the host's
+      processes, or mounting host folders removes the walls of that box. Breaking out is then
+      one command away. Very few apps need this; turning it off is usually free.
+    fix_hint: "Turn off privileged mode and remove host mounts unless the app truly needs them."
+
+  - id: k8s-cluster-admin
+    title: "A public app has full control of the Kubernetes cluster"
+    match: {sink_kinds: [k8s-admin]}
+    summary: >-
+      {entry} can be reached from the internet, and its Kubernetes identity has cluster-admin
+      rights. If someone breaks into the app, they control the whole cluster.
+    impact: "An attacker could run anything anywhere in the cluster and read every secret."
+    learn: >-
+      Every app in Kubernetes runs with an identity (a service account). Whatever that
+      identity is allowed to do, an attacker inside the app can also do. Cluster-admin is
+      "everything".
+    fix_hint: "Bind the app to a small Role in its own namespace instead of cluster-admin."
+
+  - id: k8s-secrets-theft
+    title: "A public app can read the cluster's passwords and keys"
+    match: {sink_kinds: [k8s-secrets]}
+    summary: >-
+      {entry} can be reached from the internet, and its Kubernetes identity is allowed to read
+      Kubernetes secrets. If someone breaks into the app, they can download {sink}.
+    impact: "An attacker could steal database passwords, API keys and certificates for other apps."
+    learn: >-
+      Kubernetes "secrets" hold passwords and keys for every app. Each app runs with an identity,
+      and anyone who breaks into the app gets that identity's rights. Reading secrets across all
+      namespaces is one of the most valuable rights an attacker can find.
+    fix_hint: "Remove 'secrets' from the permission set, or limit it to the single secret the app needs."
+
+  - id: public-role-takeover
+    title: "Anyone can take over an AWS role"
+    match: {edges: [can_assume], node_kinds: [internet], max_hops: 3}
+    summary: >-
+      The role's trust policy lets any AWS account in the world use it. Anyone can then use it
+      to reach {sink}.
+    impact: "Anyone with an AWS account could do whatever this role can do."
+    learn: >-
+      A role's "trust policy" says who may use the role. "Principal: *" means everybody.
+      Always name the exact account or service that should use it.
+    fix_hint: "Replace the '*' principal in the trust policy with the specific account or service."
+
+  - id: public-data-bucket
+    title: "Anyone on the internet can read {sink}"
+    match: {sink_kinds: [aws_s3_bucket], max_hops: 1}
+    summary: >-
+      {sink} has a policy or ACL that lets everyone on the internet download its files.
+      No login, no password: anyone who guesses or finds the name can read it.
+    impact: "Anyone could download every file in the bucket."
+    learn: >-
+      S3 buckets are private unless a policy or ACL opens them. "Principal: *" in a bucket
+      policy means "the whole internet". Leaked buckets like this are one of the most common
+      causes of data breaches. AWS's "Block Public Access" setting is a safety net that
+      overrides mistakes like this.
+    fix_hint: "Turn on S3 Block Public Access for the bucket and share files with presigned URLs instead."
+
+  - id: public-database
+    title: "{sink} is reachable from the internet"
+    match: {sink_kinds: [aws_db_instance], max_hops: 1}
+    summary: >-
+      {sink} accepts connections from the internet. Attackers constantly scan for open
+      databases and try passwords against them.
+    impact: "Anyone who guesses or steals the password could read or delete all of the data."
+    learn: >-
+      Databases should only be reachable from your own apps inside a private network.
+      "publicly_accessible = true" gives the database a public address.
+    fix_hint: "Set publicly_accessible = false and connect from inside the VPC."
+
+  - id: cloud-data-access
+    title: "An internet-facing system can reach {sink}"
+    match: {}
+    summary: >-
+      Starting from {entry}, an attacker can move step by step until they reach {sink}.
+    impact: "An attacker who gets a foothold could reach {sink}."
+    learn: >-
+      Attack paths chain small mistakes together. Each step on its own may look harmless;
+      together they open a road to your most valuable data. Breaking any one step breaks the road.
+    fix_hint: "Remove the easiest step on the path: usually an over-broad permission."

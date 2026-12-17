@@ -1,0 +1,93 @@
+name: "cloudpath attack-path scan"
+description: "Find attack paths in Terraform and Kubernetes files and explain them in plain English on your pull requests."
+author: "cloudpath contributors"
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  path:
+    description: "Folder to scan."
+    default: "."
+  fail-on:
+    description: "Fail the check if a path at this risk or higher is found: low, medium, high, critical, or never."
+    default: "high"
+  comment:
+    description: "Post the report as a pull-request comment (true/false)."
+    default: "true"
+  upload-sarif:
+    description: "Show results in the repository's Security tab (true/false). Needs `security-events: write`."
+    default: "true"
+  github-token:
+    description: >-
+      Token used to post the PR comment. The default posts as the generic Actions bot; pass a personal
+      access token (stored as a secret) to post under your own account instead.
+    default: ${{ github.token }}
+  anthropic-api-key:
+    description: "Optional. Lets the AI assistant write friendlier explanations."
+    required: false
+    default: ""
+
+outputs:
+  paths:
+    description: "Number of attack paths found."
+    value: ${{ steps.scan.outputs.paths }}
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install cloudpath
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}[scanners,ai]"
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        set +e
+        AI_FLAG="--no-ai"; [ -n "$ANTHROPIC_API_KEY" ] && AI_FLAG=""
+        cloudpath scan "$INPUT_PATH" --no-open $AI_FLAG -f md,sarif,json -o cloudpath-report --fail-on "$INPUT_FAIL_ON"
+        code=$?
+        set -e
+        echo "paths=$(python -c 'import json;print(len(json.load(open("cloudpath-report/report.json"))["paths"]))')" >> "$GITHUB_OUTPUT"
+        echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+        cat cloudpath-report/report.md >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        # Update cloudpath's earlier comment instead of adding a new one each push.
+        existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" --paginate \
+          --jq '.[] | select(.body | contains("<!-- cloudpath-report -->")) | .id' | head -n1)
+        if [ -n "$existing" ]; then
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -F body=@cloudpath-report/report.md >/dev/null
+        else
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file cloudpath-report/report.md
+        fi
+
+    - name: Upload to the Security tab
+      if: inputs.upload-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: cloudpath-report/cloudpath.sarif
+        category: cloudpath
+      continue-on-error: true
+
+    - name: Fail if risky paths were found
+      if: steps.scan.outputs.exit_code == '1'
+      shell: bash
+      run: |
+        echo "::error::cloudpath found attack paths at '${{ inputs.fail-on }}' risk or higher. See the PR comment or job summary."
+        exit 1

@@ -1,0 +1,34 @@
+# cloudpath installer for Windows (PowerShell).
+#   irm https://raw.githubusercontent.com/kenguvagandhi/cloudpath/main/install.ps1 | iex
+# It installs uv (a fast Python tool installer) if you don't have it, then cloudpath.
+# You don't need Python installed: uv downloads a private copy if needed.
+$ErrorActionPreference = "Stop"
+
+$Repo = if ($env:CLOUDPATH_REPO) { $env:CLOUDPATH_REPO } else { "https://github.com/kenguvagandhi/cloudpath" }
+$Source = if ($env:CLOUDPATH_SOURCE) { $env:CLOUDPATH_SOURCE } else { "git+$Repo" }
+
+if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+    Write-Host "Installing uv (used to install cloudpath)..." -ForegroundColor Cyan
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+    $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
+}
+
+Write-Host "Installing cloudpath..." -ForegroundColor Cyan
+if ($Source -match '^(git\+|https?://)') { $Full = "cloudpath[full] @ $Source"; $Core = "cloudpath @ $Source" }
+else { $Full = "$Source[full]"; $Core = $Source }
+uv tool install --force $Full
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "The extra scanners couldn't be installed; installing the core tool (still fully works)..." -ForegroundColor Yellow
+    uv tool install --force $Core
+    if ($LASTEXITCODE -ne 0) { throw "Installing cloudpath failed. Please open an issue at $Repo/issues" }
+}
+uv tool update-shell | Out-Null
+$env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
+
+Write-Host ""
+Write-Host "cloudpath is installed!" -ForegroundColor Green
+Write-Host "Try it now:"
+Write-Host ""
+Write-Host "    cloudpath demo"
+Write-Host ""
+Write-Host "(If PowerShell says the command isn't found, open a new window and try again.)"

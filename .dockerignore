@@ -1,0 +1,6 @@
+.venv
+.git
+**/__pycache__
+cloudpath-report
+cloudpath-demo
+dist

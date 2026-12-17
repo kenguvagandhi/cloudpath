@@ -1,0 +1,7 @@
+- id: cloudpath
+  name: cloudpath (attack paths)
+  description: Block commits that add high-risk attack paths to Terraform or Kubernetes files.
+  entry: cloudpath scan --no-open --no-ai --format json --output .cloudpath-report --fail-on high
+  language: python
+  pass_filenames: false
+  files: \.(tf|ya?ml)$
