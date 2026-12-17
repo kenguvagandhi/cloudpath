@@ -23,10 +23,16 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { throw "Installing cloudpath failed. Please open an issue at $Repo/issues" }
 }
 # Checkov adds hundreds of extra checks. It lives in its own environment so it can't clash with cloudpath.
+# This step is optional: nothing in it may stop the installer.
 Write-Host "Adding the extra Checkov scanner (optional)..." -ForegroundColor Cyan
-uv tool install --force checkov *> $null
-if ($LASTEXITCODE -eq 0) { Write-Host "  Checkov added." } else { Write-Host "  Skipped Checkov. cloudpath still works fully without it." }
-uv tool update-shell | Out-Null
+$ErrorActionPreference = "Continue"
+$checkovOk = $false
+try {
+    uv tool install --force checkov *> $null
+    $checkovOk = ($LASTEXITCODE -eq 0)
+} catch { $checkovOk = $false }
+if ($checkovOk) { Write-Host "  Checkov added." } else { Write-Host "  Skipped Checkov. cloudpath still works fully without it." }
+try { uv tool update-shell *> $null } catch { }
 $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
 
 Write-Host ""
@@ -36,3 +42,5 @@ Write-Host ""
 Write-Host "    cloudpath demo"
 Write-Host ""
 Write-Host "(If PowerShell says the command isn't found, open a new window and try again.)"
+# Report success without `exit` (which would close the window when run through `irm | iex`).
+$global:LASTEXITCODE = 0
